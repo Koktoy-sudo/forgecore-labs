@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForgeCore Labs by Koktoy — Production Roblox Luau Systems, Monetization &amp; Anti-Exploit Engineering</title>
+  <meta name="description" content="Unit-tested Roblox Luau backend engineering: UpdateAsync DataStores, receipt-idempotent MarketplaceService monetization, anti-exploit rate limiters, and the ForgeCore Luau Kit." />
+  <style>
+    :root {
+      --bg: #080a12;
+      --bg-elev: #101424;
+      --bg-card: #151b30;
+      --border: #252f52;
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+      --gold: #f59e0b;
+      --green: #22c55e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: radial-gradient(circle at 15% 0%, rgba(56,189,248,0.14), transparent 40%),
+                  radial-gradient(circle at 85% 10%, rgba(168,85,247,0.14), transparent 45%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
+
+    /* Nav */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(12px);
+      background: rgba(8,10,18,0.82);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 68px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.08rem; letter-spacing: 0.3px; }
+    .brand img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; border: 1px solid var(--accent); }
+    .nav-links { display: flex; gap: 22px; font-size: 0.92rem; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 20px; border-radius: 10px; font-weight: 700; font-size: 0.94rem;
+      border: 1px solid transparent; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff; box-shadow: 0 8px 24px rgba(56,189,248,0.25);
+    }
+    .btn-outline {
+      background: rgba(255,255,255,0.03); border-color: var(--border); color: var(--text);
+    }
+    .btn-outline:hover { border-color: var(--accent); background: rgba(56,189,248,0.08); }
+
+    /* Hero */
+    .hero { padding: 72px 0 56px; }
+    .hero-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 13px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+      background: rgba(34,197,94,0.12); color: #86efac; border: 1px solid rgba(34,197,94,0.35);
+      margin-bottom: 18px;
+    }
+    h1 { font-size: clamp(2rem, 4.2vw, 3.25rem); line-height: 1.12; font-weight: 850; margin-bottom: 18px; }
+    .grad { background: linear-gradient(135deg, #7dd3fc, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p { color: var(--muted); font-size: 1.06rem; margin-bottom: 26px; max-width: 58ch; }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .metric {
+      background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .metric strong { display: block; font-size: 1.35rem; color: var(--accent); }
+    .metric span { font-size: 0.8rem; color: var(--muted); }
+    .hero-visual {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 14px; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .hero-visual img { width: 100%; border-radius: 12px; display: block; }
+    .hero-caption {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 6px 4px; font-size: 0.85rem; color: var(--muted);
+    }
+
+    /* Sections */
+    section { padding: 64px 0; border-top: 1px solid rgba(37,47,82,0.55); }
+    .sec-head { margin-bottom: 34px; }
+    .sec-kicker { color: var(--accent); font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 1.2px; }
+    h2 { font-size: clamp(1.6rem, 3vw, 2.25rem); margin-top: 6px; margin-bottom: 10px; }
+    .sec-sub { color: var(--muted); max-width: 66ch; }
+
+    /* Cards & Grids */
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 24px; display: flex; flex-direction: column; gap: 14px; position: relative;
+    }
+    .card.featured {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56,189,248,0.25), 0 18px 42px rgba(56,189,248,0.12);
+    }
+    .badge {
+      position: absolute; top: 16px; right: 16px; font-size: 0.72rem; font-weight: 800;
+      padding: 4px 10px; border-radius: 999px; background: rgba(56,189,248,0.16); color: var(--accent);
+      border: 1px solid rgba(56,189,248,0.4);
+    }
+    .price { font-size: 2rem; font-weight: 850; }
+    .price small { font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 8px; color: #cbd5e1; font-size: 0.93rem; }
+    ul.clean li::before { content: "✓ "; color: var(--green); font-weight: 800; }
+
+    /* Gallery */
+    .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .shot { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .shot img { width: 100%; height: 195px; object-fit: cover; display: block; }
+    .shot .cap { padding: 12px 14px; font-size: 0.86rem; color: var(--muted); }
+    .shot strong { color: var(--text); display: block; margin-bottom: 3px; }
+
+    /* Interactive Tools */
+    .tool-box {
+      background: var(--bg-elev); border: 1px solid var(--border); border-radius: 16px; padding: 26px;
+    }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.86rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .field input[type="number"], .field input[type="text"], .field select {
+      width: 100%; padding: 10px 12px; border-radius: 9px;
+      background: #0a0e1a; border: 1px solid var(--border); color: var(--text); font-size: 0.95rem;
+    }
+    .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 18px; }
+    .check-item {
+      display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 10px;
+      background: #0b1020; border: 1px solid var(--border); cursor: pointer; font-size: 0.88rem;
+    }
+    .result-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+    .stat-box { background: #0b1020; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .stat-box span { display: block; font-size: 0.78rem; color: var(--muted); }
+    .stat-box strong { font-size: 1.25rem; color: var(--gold); }
+    pre.brief-out {
+      background: #070a12; border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+      font-size: 0.82rem; color: #bae6fd; overflow-x: auto; white-space: pre-wrap; margin-top: 14px;
+    }
+
+    footer { padding: 36px 0 54px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.88rem; }
+    @media (max-width: 900px) {
+      .hero-grid, .grid-3, .grid-2, .gallery { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+      .checks { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <img src="assets/StarForge_Icon.jpg" alt="ForgeCore Labs Icon" />
+        <span>ForgeCore Labs <small style="color:var(--muted);font-weight:500;font-size:0.78rem;">by Koktoy</small></span>
+      </div>
+      <nav class="nav-links">
+        <a href="#services">Services</a>
+        <a href="#kit">ForgeCore Kit</a>
+        <a href="#portfolio">StarForge Proof</a>
+        <a href="#tools">ROI &amp; Scope Tools</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <a class="btn btn-primary" href="#contact">Hire Koktoy</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="border-top:none;">
+      <div class="container hero-grid">
+        <div>
+          <div class="pill">EU-Based (Romania) · 17/17 Luau Unit Tests Verified · Fast 24–72h Delivery</div>
+          <h1>Stop Losing Robux to <span class="grad">Broken DataStores &amp; Exploits.</span></h1>
+          <p>
+            I build and rescue production-grade Roblox Luau backends: atomic <strong>UpdateAsync</strong> player profiles,
+            receipt-idempotent <strong>MarketplaceService</strong> monetization, anti-exploit rate limiters, and complete
+            simulator/tycoon economies — backed by automated unit tests and mobile verification.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="#services">View Fixed-Price Packages</a>
+            <a class="btn btn-outline" href="#kit">Get ForgeCore Luau Kit ($24)</a>
+          </div>
+          <div class="metrics">
+            <div class="metric"><strong>17 / 17</strong><span>Automated Luau Unit Tests Passing</span></div>
+            <div class="metric"><strong>4,800+</strong><span>Production Luau LOC Shipped</span></div>
+            <div class="metric"><strong>0 Errors</strong><span>Clean Mobile &amp; Desktop QA</span></div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <img src="assets/Thumbnail_1_StarCore_Hero.jpg" alt="StarForge Supernova Simulator Flagship Showcase" />
+          <div class="hero-caption">
+            <span><strong>Flagship Build:</strong> StarForge: Supernova Simulator</span>
+            <span style="color:var(--green);font-weight:700;">60 FPS · 1,261 Instances</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="services">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Productized Engineering Services</div>
+          <h2>Fixed-Scope Packages. Zero Guesswork.</h2>
+          <p class="sec-sub">Clear deliverables, upfront pricing in EUR/USD, and a live Roblox Studio verification video before final handover. 50% deposit or Fiverr/Upwork escrow.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Tier 1: Rescue Audit &amp; Fix</h3>
+            <div class="price">€49 <small>/ $55 · 24–48h</small></div>
+            <p style="color:var(--muted);font-size:0.92rem;">Fix urgent bugs, data loss, or exploit holes in an existing Roblox experience.</p>
+            <ul class="clean">
+              <li>Diagnose &amp; patch 1–2 critical Luau bugs</li>
+              <li>Lock down vulnerable RemoteEvents with RateLimiter</li>
+              <li>Fix broken GamePass / DevProduct grant logic</li>
+              <li>Studio Output 0-error verification clip</li>
+            </ul>
+            <a class="btn btn-outline" href="#tools" style="margin-top:auto;">Book Rescue Fix</a>
+          </div>
+
+          <div class="card featured">
+            <span class="badge">MOST POPULAR</span>
+            <h3>Tier 2: DataStore + Monetization Pack</h3>
+            <div class="price">€149 <small>/ $165 · 2–4 days</small></div>
+            <p style="color:var(--muted);font-size:0.92rem;">Launch-ready backend foundation so you never lose player progress or Robux receipts.</p>
+            <ul class="clean">
+              <li>Schema-versioned UpdateAsync DataManager + retries</li>
+              <li>Idempotent ProcessReceipt (save-before-grant)</li>
+              <li>GamePass ownership caching &amp; Shop hooks</li>
+              <li>Anti-exploit RateLimiter + AnalyticsService setup</li>
+              <li>Automated Luau unit tests + 7-day bug warranty</li>
+            </ul>
+            <a class="btn btn-primary" href="#tools" style="margin-top:auto;">Start Production Setup</a>
+          </div>
+
+          <div class="card">
+            <h3>Tier 3: Full Economy Backend</h3>
+            <div class="price">€399 <small>/ $440 · 5–7 days</small></div>
+            <p style="color:var(--muted);font-size:0.92rem;">Complete server-authoritative simulator, clicker, or tycoon economy architecture.</p>
+            <ul class="clean">
+              <li>Everything in Tier 2 Production Pack</li>
+              <li>Upgrades (x1/x5/Max), Rebirths, Pets/Inventory &amp; Quests</li>
+              <li>Daily Streak, Launch Codes &amp; Offline Idle Earnings</li>
+              <li>Co-op World Events / Boss contributor rewards</li>
+              <li>Optional €250/mo LiveOps maintenance retainer</li>
+            </ul>
+            <a class="btn btn-outline" href="#tools" style="margin-top:auto;">Request Custom Build</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="kit">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Instant Digital Download</div>
+          <h2>ForgeCore Luau Kit v1.0 — Skip 40+ Hours of Boilerplate</h2>
+          <p class="sec-sub">Prefer to wire your own game? Buy the exact decoupled, audited, unit-tested Luau modules extracted from StarForge — with commercial license &amp; integration docs.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Core Edition (Backend Essentials)</h3>
+            <div class="price">$24 <small>one-time · commercial license</small></div>
+            <ul class="clean">
+              <li>DataManager.luau (UpdateAsync, deep-merge migration, receipt dedup)</li>
+              <li>MonetizationManager.luau (ProcessReceipt + GamePasses)</li>
+              <li>RateLimiter.luau (per-player, per-action remote guard)</li>
+              <li>GameConfig.luau template + RunUnitTest harness (17 tests)</li>
+              <li>Step-by-step Integration Guide &amp; Commercial License</li>
+            </ul>
+            <a class="btn btn-outline" href="#tools" onclick="selectKit('Core Edition ($24)')">Get Core Edition (BuiltByBit / Gumroad)</a>
+          </div>
+          <div class="card featured">
+            <span class="badge">BEST VALUE</span>
+            <h3>Pro Simulator Bundle (All 16 Modules)</h3>
+            <div class="price">$49 <small>one-time · studio commercial license</small></div>
+            <ul class="clean">
+              <li>All Core Edition modules &amp; 17 automated Luau unit tests</li>
+              <li>EconomyMath.luau (bulk x1/x5/Max, prestige, pet luck, offline idle)</li>
+              <li>WorldEvents.luau (meteors, comets, co-op shared-HP boss rewards)</li>
+              <li>4 Official AnalyticsService modules (Currency, Onboarding, Funnels, Custom)</li>
+              <li>UITheme.luau cosmic glassmorphic styling helpers</li>
+            </ul>
+            <a class="btn btn-primary" href="#tools" onclick="selectKit('Pro Bundle ($49)')">Get Pro Bundle (BuiltByBit / Gumroad / Creator Store)</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="portfolio">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Verified Proof of Engineering</div>
+          <h2>Flagship Reference: StarForge: Supernova Simulator</h2>
+          <p class="sec-sub">Built end-to-end with 19 modular scripts (~4,800 LOC), 4 GamePasses, 6 Developer Products, 17/17 passing Luau unit tests, and verified responsive UI on Desktop and iPhone 16 Pro.</p>
+        </div>
+        <div class="gallery">
+          <div class="shot">
+            <img src="assets/Thumbnail_1_StarCore_Hero.jpg" alt="Star Core Hero Gameplay" />
+            <div class="cap"><strong>Authoritative Core Economy</strong>Bulk upgrades, critical hits, Fever multipliers, and live server-wide Supernova Party meter.</div>
+          </div>
+          <div class="shot">
+            <img src="assets/Thumbnail_2_Cosmic_Citadel.jpg" alt="Cosmic Citadel World Architecture" />
+            <div class="cap"><strong>Lightweight 3D &amp; World Events</strong>1,261 total instances running 60 FPS with dynamic Crystal Meteors &amp; Co-op Void Boss Asteroids.</div>
+          </div>
+          <div class="shot">
+            <img src="assets/Thumbnail_3_Mobile_Gameplay.jpg" alt="Mobile Safe UI Gameplay" />
+            <div class="cap"><strong>Cross-Platform Safe UI</strong>DeviceSafeInsets, stud-scaled world labels, keyboard &amp; gamepad shortcuts, 0 runtime warnings.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tools">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Interactive Engineering Tools</div>
+          <h2>Roblox DevEx ROI Calculator &amp; Project Scope Estimator</h2>
+          <p class="sec-sub">See how quickly clean monetization pays for itself, or generate a ready-to-send project brief in 30 seconds.</p>
+        </div>
+        <div class="grid-2">
+          <div class="tool-box">
+            <h3 style="margin-bottom:14px;">1. Monetization &amp; DevEx ROI Calculator</h3>
+            <div class="field">
+              <label for="monthlyRobux">Estimated Monthly Gross Robux Sales</label>
+              <input id="monthlyRobux" type="number" value="100000" min="0" step="5000" oninput="calcDevEx()" />
+            </div>
+            <div class="field">
+              <label for="leakPct">Estimated Revenue Lost to Failed Receipts / Exploits (%)</label>
+              <input id="leakPct" type="number" value="12" min="0" max="50" step="1" oninput="calcDevEx()" />
+            </div>
+            <div class="field">
+              <label for="rateMode">Roblox DevEx Rate Tier (Verified 2026)</label>
+              <select id="rateMode" onchange="calcDevEx()">
+                <option value="0.0038">Standard DevEx ($0.0038 / Earned Robux)</option>
+                <option value="0.0054">US 18+ Qualifying Purchases ($0.0054 / Earned Robux)</option>
+              </select>
+            </div>
+            <div class="result-grid">
+              <div class="stat-box"><span>Creator Net Robux (70%)</span><strong id="outNetRobux">70,000 R$</strong></div>
+              <div class="stat-box"><span>Monthly DevEx Value (USD)</span><strong id="outDevEx">$266.00</strong></div>
+              <div class="stat-box"><span>Monthly Loss Prevented</span><strong id="outSaved" style="color:var(--green);">$31.92 / mo</strong></div>
+              <div class="stat-box"><span>Tier 2 (€149) Payback</span><strong id="outPayback" style="color:var(--accent);">~5.2 months</strong></div>
+            </div>
+          </div>
+
+          <div class="tool-box">
+            <h3 style="margin-bottom:14px;">2. Instant Project Scope &amp; Brief Generator</h3>
+            <div class="field">
+              <label for="clientName">Your Name / Studio Name</label>
+              <input id="clientName" type="text" placeholder="e.g., NovaByte Games" oninput="buildBrief()" />
+            </div>
+            <div class="checks">
+              <label class="check-item"><input type="checkbox" value="49" data-days="1" data-label="Bug/Exploit Rescue Audit" onchange="buildBrief()" /> Bug/Exploit Rescue (€49)</label>
+              <label class="check-item"><input type="checkbox" value="149" data-days="3" data-label="DataStore + Monetization Pack" checked onchange="buildBrief()" /> DataStore + Monetization (€149)</label>
+              <label class="check-item"><input type="checkbox" value="250" data-days="4" data-label="Full Economy Loop (Pets/Rebirths/Quests)" onchange="buildBrief()" /> Full Economy Loop (+€250)</label>
+              <label class="check-item"><input type="checkbox" value="75" data-days="1" data-label="AnalyticsService + World Events" onchange="buildBrief()" /> Analytics &amp; Events (+€75)</label>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div><span style="color:var(--muted);font-size:0.85rem;">Estimated Total:</span> <strong id="estPrice" style="font-size:1.35rem;color:var(--accent);">€149</strong> <span id="estDays" style="color:var(--muted);font-size:0.85rem;">(~3 days)</span></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-outline" type="button" onclick="copyBrief()">Copy Brief</button>
+                <a class="btn btn-primary" id="emailBriefBtn" href="mailto:masinadaba@gmail.com">Send via Email</a>
+              </div>
+            </div>
+            <pre class="brief-out" id="briefOutput"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact">
+      <div class="container">
+        <div class="tool-box" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:24px;border-color:rgba(56,189,248,0.45);">
+          <div>
+            <div class="sec-kicker">Direct Contact · Fast Response (EU / EET Timezone)</div>
+            <h2 style="margin-bottom:6px;">Ready to Ship Bulletproof Luau?</h2>
+            <p style="color:var(--muted);max-width:56ch;">
+              Reach out directly to <strong>Koktoy</strong> at <strong>ForgeCore Labs</strong> for fixed-price backend builds, DataStore/monetization rescues, studio subcontract sprints, or the ForgeCore Luau Kit.
+            </p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;">
+            <a class="btn btn-primary" href="mailto:masinadaba@gmail.com?subject=ForgeCore%20Labs%20—%20Roblox%20Luau%20Project%20Inquiry">Email: masinadaba@gmail.com</a>
+            <button class="btn btn-outline" type="button" id="copyDiscordBtn" onclick="copyDiscord()">Discord: Koktoy (Copy)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div><strong>ForgeCore Labs</strong> by Koktoy — Production Roblox Luau Systems Engineering · Romania (EU)</div>
+      <div>
+        <a href="mailto:masinadaba@gmail.com" style="color:var(--accent);">masinadaba@gmail.com</a> · Discord: <strong>Koktoy</strong>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function calcDevEx() {
+      const gross = Math.max(0, Number(document.getElementById('monthlyRobux').value) || 0);
+      const leak = Math.min(50, Math.max(0, Number(document.getElementById('leakPct').value) || 0)) / 100;
+      const rate = Number(document.getElementById('rateMode').value) || 0.0038;
+      const netRobux = Math.round(gross * 0.70);
+      const usd = netRobux * rate;
+      const saved = usd * leak;
+      const paybackMonths = saved > 0 ? (165 / saved) : 0;
+
+      document.getElementById('outNetRobux').textContent = netRobux.toLocaleString() + ' R$';
+      document.getElementById('outDevEx').textContent = '$' + usd.toFixed(2);
+      document.getElementById('outSaved').textContent = '$' + saved.toFixed(2) + ' / mo';
+      document.getElementById('outPayback').textContent = saved > 0 ? ('~' + paybackMonths.toFixed(1) + ' mo') : 'N/A';
+    }
+
+    function buildBrief() {
+      const name = (document.getElementById('clientName').value || 'Prospective Client').trim();
+      const boxes = Array.from(document.querySelectorAll('#tools input[type="checkbox"]:checked'));
+      let total = 0, days = 0, labels = [];
+      boxes.forEach(b => {
+        total += Number(b.value);
+        days += Number(b.dataset.days);
+        labels.push('- ' + b.dataset.label);
+      });
+      if (labels.length === 0) { labels.push('- Custom Consultation / Scope TBD'); }
+      document.getElementById('estPrice').textContent = '€' + total;
+      document.getElementById('estDays').textContent = days > 0 ? `(~${days} business days)` : '(custom timeline)';
+      const brief = [
+        `# Roblox Luau Engineering Inquiry — ${name}`,
+        `Requested Modules:`,
+        ...labels,
+        `Estimated Budget: €${total} (approx. $${Math.round(total * 1.1)})`,
+        `Estimated Turnaround: ${days || 'TBD'} business days`,
+        `Next Step: Reply with your .rbxlx place file or technical summary to confirm fixed quote.`
+      ].join('\n');
+      document.getElementById('briefOutput').textContent = brief;
+      const emailBtn = document.getElementById('emailBriefBtn');
+      if (emailBtn) {
+        const subj = encodeURIComponent(`ForgeCore Labs Inquiry — ${name} (€${total})`);
+        const body = encodeURIComponent(brief);
+        emailBtn.href = `mailto:masinadaba@gmail.com?subject=${subj}&body=${body}`;
+      }
+    }
+
+    function selectKit(edition) {
+      document.getElementById('clientName').value = `Kit Inquiry — ${edition}`;
+      buildBrief();
+    }
+
+    function copyBrief() {
+      const txt = document.getElementById('briefOutput').textContent;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(txt).then(() => alert('Project brief copied! Send it to masinadaba@gmail.com or Discord: Koktoy.'));
+      }
+    }
+
+    function copyDiscord() {
+      const btn = document.getElementById('copyDiscordBtn');
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText('Koktoy').then(() => {
+          btn.textContent = 'Discord Copied: Koktoy ✓';
+          setTimeout(() => { btn.textContent = 'Discord: Koktoy (Copy)'; }, 2500);
+        });
+      } else {
+        alert('Discord username: Koktoy');
+      }
+    }
+
+    calcDevEx();
+    buildBrief();
+  </script>
+</body>
+</html>
